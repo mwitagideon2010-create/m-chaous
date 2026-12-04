@@ -1,1 +1,259 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M-CHAOS Trading</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d0a;color:#f2fff6;font-family:Arial,sans-serif}
+header{padding:20px;background:#101a14;border-bottom:1px solid #20432e}
+.logo{font-size:28px;font-weight:900;color:#20df79}
+header small{color:#8fa99a;letter-spacing:2px}
+main{padding:16px;max-width:850px;margin:auto}
+.card{background:#121d16;border:1px solid #263d2e;border-radius:15px;padding:17px;margin-bottom:15px}
+.label{color:#91a99a;font-size:12px}
+.balance{font-size:30px;color:#20df79;font-weight:bold;margin-top:8px}
+.tabs{display:flex;gap:8px;margin-bottom:15px}
+button{border:0;border-radius:9px;padding:13px;font-weight:bold;cursor:pointer}
+.tabs button{flex:1;background:#17251b;color:#a8b9ae}
+.active,.buy{background:#20df79!important;color:#07120b!important}
+.sell{background:#ed5968;color:white}
+input,select{width:100%;padding:13px;margin:8px 0;background:#09110c;color:white;border:1px solid #395541;border-radius:9px}
+.pair{display:flex;justify-content:space-between;padding:14px 5px;border-bottom:1px solid #29382e;cursor:pointer}
+.green{color:#20df79}.red{color:#ff6876}
+canvas{width:100%;height:190px;background:#09110c;border-radius:10px}
+.history{padding:12px 0;border-bottom:1px solid #29382e}
+footer{text-align:center;color:#82958a;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">M-CHAOS</div>
+ <small>TRADE SMART. THINK AHEAD.</small>
+</header>
+<main>
+ <div class="card">
+  <div class="label">DEMO ACCOUNT BALANCE</div>
+  <div class="balance" id="balance">$10,000.00</div>
+  <p class="label">Virtual money only · No real deposits</p>
+ </div>
+
+ <div class="tabs">
+  <button class="active" onclick="showTab('markets',this)">Markets</button>
+  <button onclick="showTab('trade',this)">Trade</button>
+  <button onclick="showTab('history',this)">History</button>
+ </div>
+
+ <section id="markets">
+  <div class="card">
+   <h3>Forex Markets</h3>
+   <p class="label">SIMULATED SAMPLE PRICES</p>
+   <div id="pairs"></div>
+  </div>
+ </section>
+
+ <section id="trade" hidden>
+  <div class="card">
+   <h3 id="pairTitle">EUR/USD</h3>
+   <div class="balance" id="price">1.08420</div>
+   <p class="label">Illustrative demo price</p>
+   <h4>Price chart</h4>
+   <canvas id="chart" width="700" height="190"></canvas>
+
+   <label class="label">Currency pair</label>
+   <select id="pairSelect" onchange="selectPair(this.value)">
+    <option>EUR/USD</option>
+    <option>GBP/USD</option>
+    <option>USD/JPY</option>
+    <option>AUD/USD</option>
+   </select>
+
+   <label class="label">Trade amount (USD)</label>
+   <input id="amount" type="number" value="100" min="1">
+
+   <p class="label">Orders are simulated at the displayed price.</p>
+   <div style="display:flex;gap:10px">
+    <button class="buy" style="flex:1" onclick="placeTrade('BUY')">BUY</button>
+    <button class="sell" style="flex:1" onclick="placeTrade('SELL')">SELL</button>
+   </div>
+   <p id="message" class="label"></p>
+  </div>
+ </section>
+
+ <section id="history" hidden>
+  <div class="card">
+   <h3>Trading History</h3>
+   <div id="historyList">No trades yet.</div>
+  </div>
+ </section>
+
+ <footer>
+ M-CHAOS DEMO TRADING PLATFORM<br><br>
+ Educational simulator only. No real trading or financial services.
+ </footer>
+</main>
+
+<script>
+const startingPrices={
+ "EUR/USD":1.08420,
+ "GBP/USD":1.27180,
+ "USD/JPY":149.820,
+ "AUD/USD":0.65310
+};
+
+let prices={...startingPrices};
+let balance=10000;
+let selected="EUR/USD";
+let history=[];
+let candles={};
+
+function makeCandles(){
+ Object.keys(prices).forEach(pair=>{
+  let p=prices[pair];
+  candles[pair]=Array.from({length:30},()=>{
+   let open=p;
+   let close=p*(1+(Math.random()-.5)*.002);
+   let high=Math.max(open,close)*(1+Math.random()*.0007);
+   let low=Math.min(open,close)*(1-Math.random()*.0007);
+   p=close;
+   return {open,close,high,low};
+  });
+ });
+}
+makeCandles();
+
+function money(n){
+ return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function showTab(name,button){
+ ["markets","trade","history"].forEach(id=>{
+  document.getElementById(id).hidden=id!==name;
+ });
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ if(name==="trade")drawChart();
+ if(name==="markets")renderPairs();
+ if(name==="history")renderHistory();
+}
+
+function openTrade(pair){
+ selected=pair;
+ document.getElementById("pairSelect").value=pair;
+ document.getElementById("pairTitle").textContent=pair;
+ document.getElementById("message").textContent="";
+ document.querySelectorAll(".tabs button")[1].click();
+}
+
+function selectPair(pair){
+ selected=pair;
+ document.getElementById("pairTitle").textContent=pair;
+ document.getElementById("price").textContent=prices[pair].toFixed(5);
+ drawChart();
+}
+
+function renderPairs(){
+ document.getElementById("pairs").innerHTML=
+ Object.keys(prices).map(pair=>`
+ <div class="pair" onclick="openTrade('${pair}')">
+  <strong>${pair}</strong>
+  <span class="green">${prices[pair].toFixed(5)} →</span>
+ </div>`).join("");
+}
+
+function drawChart(){
+ const canvas=document.getElementById("chart");
+ const ctx=canvas.getContext("2d");
+ const data=candles[selected];
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ let min=Math.min(...data.map(c=>c.low));
+ let max=Math.max(...data.map(c=>c.high));
+ let range=max-min||1;
+ const y=v=>canvas.height-12-(v-min)/range*(canvas.height-24);
+ const step=canvas.width/data.length;
+
+ data.forEach((c,i)=>{
+  let x=i*step+step/2;
+  let color=c.close>=c.open?"#20df79":"#ed5968";
+  ctx.strokeStyle=color;
+  ctx.fillStyle=color;
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(x,y(c.high));
+  ctx.lineTo(x,y(c.low));
+  ctx.stroke();
+  let top=y(Math.max(c.open,c.close));
+  let bottom=y(Math.min(c.open,c.close));
+  ctx.fillRect(x-step*.27,top,step*.54,Math.max(2,bottom-top));
+ });
+}
+
+function placeTrade(side){
+ let amount=Number(document.getElementById("amount").value);
+ let msg=document.getElementById("message");
+
+ if(!Number.isFinite(amount)||amount<=0){
+  msg.textContent="Enter a valid trade amount.";
+  return;
+ }
+ if(amount>balance){
+  msg.textContent="Insufficient virtual balance.";
+  return;
+ }
+
+ balance-=amount;
+ history.unshift({
+  pair:selected,
+  side,
+  amount,
+  price:prices[selected],
+  time:new Date().toLocaleString()
+ });
+
+ document.getElementById("balance").textContent=money(balance);
+ msg.textContent=side+" demo order recorded successfully!";
+ renderHistory();
+}
+
+function renderHistory(){
+ const el=document.getElementById("historyList");
+ if(!history.length){
+  el.textContent="No trades yet.";
+  return;
+ }
+ el.innerHTML=history.map(t=>`
+ <div class="history">
+  <strong class="${t.side==="BUY"?"green":"red"}">${t.side} ${t.pair}</strong>
+  <div>${money(t.amount)} · Price ${t.price.toFixed(5)}</div>
+  <small class="label">${t.time}</small>
+ </div>`).join("");
+}
+
+function updatePrices(){
+ Object.keys(prices).forEach(pair=>{
+  let old=prices[pair];
+  let next=old*(1+(Math.random()-.5)*.0005);
+  prices[pair]=next;
+  let data=candles[pair];
+  let open=data[data.length-1].close;
+  data.push({
+   open,
+   close:next,
+   high:Math.max(open,next)*(1+Math.random()*.0002),
+   low:Math.min(open,next)*(1-Math.random()*.0002)
+  });
+  if(data.length>30)data.shift();
+ });
+ document.getElementById("price").textContent=prices[selected].toFixed(5);
+ renderPairs();
+ drawChart();
+}
+
+renderPairs();
+setInterval(updatePrices,3000);
+</script>
+</body>
+  </html>
+  
